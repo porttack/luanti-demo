@@ -8,11 +8,11 @@ cd "$(dirname "$0")"
 OUT=${1:-world/saved}; CLASSROOM=${CLASSROOM:-../luanti-classroom}; PORT=${PORT:-30077}
 VOXELIBRE=${VOXELIBRE:-$HOME/luanti-survival/games/mineclone2}
 LUANTI=${LUANTI:-$HOME/Applications/luanti.app/Contents/MacOS/luanti}
-SEED=12960942003923613183
+SEED=3 # chosen because the middles of survival and PvP are both good land, not beach or sea
 T=$(mktemp -d); W=$T/demo; G="$T/home/Library/Application Support/minetest/games"
 mkdir -p "$W/worldmods" "$G"; ln -s "$VOXELIBRE" "$G/mineclone2"
 cp -R world/aaa_democonf world/zz_build "$CLASSROOM/mod/classroom" "$W/worldmods/"
-{ cat world/world.mt; echo "load_mod_zz_build = true"; } > "$W/world.mt"
+{ grep -v demo_students world/world.mt; echo "load_mod_zz_build = true"; } > "$W/world.mt"
 printf 'name = nobody\nserver_announce = false\nfixed_map_seed = %s\n' "$SEED" > "$T/conf"
 HOME=$T/home "$LUANTI" --server --gameid mineclone2 --world "$W" --config "$T/conf" --port "$PORT" --logfile "$T/log" > "$T/out" 2>&1 &
 pid=$!

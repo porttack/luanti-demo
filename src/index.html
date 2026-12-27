@@ -23,7 +23,7 @@
 <body>
 <div id="start"><div>
   <h1>Luanti Lab demo</h1>
-  <p>Walk around the hub as the teacher, with the dashboard beside the game. The students in the dashboard are invented. Everything runs in this browser tab and nothing is saved.</p>
+  <p>Walk around the hub as the teacher, with the dashboard beside the game. Five invented students walk around on their own, and the dashboard's buttons work on them. Everything runs in this browser tab and nothing is saved.</p>
   <p>It downloads about @SIZE@ MB. Most of the wait is the download. Use a computer with a keyboard and mouse.</p>
   <p id="note" role="status"></p>
   <button id="play" type="button" disabled>Play the demo</button>
@@ -73,6 +73,32 @@ function fail(message) {
   play.onclick = () => location.reload();
 }
 
+// The pane's simulation decides where each student is and what the buttons did. Pass that on to
+// the game, one line of JSON at a time, where the mod demo_students acts it out.
+function connectPane(pane, mtl) {
+  const send = (msg) => { if (startState == 'done' && !mtExited) sendTerminalInput(JSON.stringify(msg) + '\n'); };
+  let sim = null, last = '', sent = 0;
+  setInterval(() => {
+    if (!sim) {
+      sim = pane.contentWindow.LuantiDemo && pane.contentWindow.LuantiDemo.sim;
+      if (!sim) return;
+      sim.connect((b) => { if (['hub', 'visit', 'say'].includes(b.cmd)) setTimeout(() => send(b), 0); });
+    }
+    const s = sim.state();
+    mtl.setMute(s.mute);
+    const flags = new Set(s.ctf.flatMap((g) => Object.values(g.carriers)).filter(Boolean));
+    const students = [
+      ...s.players.map((p) => ({ n: p.name, c: p.computer, on: true, a: p.area, p: p.paused, t: p.team, still: p.idle_s > 0, flag: flags.has(p.name) })),
+      ...s.not_online.map((p) => ({ n: p.name, c: p.computer, on: false, t: p.team })),
+    ].sort((a, b) => a.n.localeCompare(b.n));
+    const text = JSON.stringify(students);
+    // Again every few seconds even if nothing changed: the game may not have been listening yet.
+    if (text === last && Date.now() - sent < 4000) return;
+    last = text; sent = Date.now();
+    send({ students });
+  }, 400);
+}
+
 play.onclick = async () => {
   play.hidden = true; bar.hidden = false; note.textContent = 'Loading...';
   try { await loadScript(RELEASE + '/launcher.js'); } catch (err) { return fail(err.message); }
@@ -92,12 +118,16 @@ play.onclick = async () => {
   mtl.onerror = (message) => fail('The game stopped: ' + message);
   mtl.onexit = () => fail('The game has ended.');
 
+  mtl.setConf('demo_students_pipe', 'true');
+  mtl.setConf('secure.trusted_mods', 'demo_students');
+
   const args = new LuantiArgs();
   args.go = true;
   args.name = 'Teacher';
   args.gameid = 'mineclone2';
   args.world = '/luanti/worlds/demo';
   args.packs = ['mineclone2', 'demoworld'];
+  args.extra = ['--terminal']; // opens the text pipe that carries the dashboard's news into the game
   mtl.launch(args);
 
   const pane = document.createElement('iframe');
@@ -106,6 +136,7 @@ play.onclick = async () => {
     'px;border:0;border-left:1px solid #333;z-index:50;background:#14181c';
   document.body.appendChild(pane);
   mtl.setSidePanelWidth(PANE_WIDTH);
+  connectPane(pane, mtl);
 
   // The game is up once it has drawn a frame. The launcher records that in startState.
   const watch = setInterval(() => {

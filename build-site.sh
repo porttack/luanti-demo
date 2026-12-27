@@ -17,11 +17,14 @@ rsync -a --exclude .git --exclude /menu/theme.ogg --exclude /mods/PLAYER/mcl_mus
   --exclude /mods/ITEMS/mcl_jukebox/sounds "$VOXELIBRE/" .build/game/luanti/games/mineclone2/
 W=.build/world/luanti/worlds/demo
 cp world/world.mt world/saved/* "$W/"
-cp -R world/aaa_democonf "$CLASSROOM/mod/classroom" "$W/worldmods/"
+cp -R world/aaa_democonf world/demo_students "$CLASSROOM/mod/classroom" "$W/worldmods/"
 pack() { (cd ".build/$1" && COPYFILE_DISABLE=1 tar cf - luanti) | zstd -19 -T0 -q -f -o "site/$release/packs/$2.pack"; }
 pack game mineclone2 & pack world demoworld & wait
 
 cp src/sw.js "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" "$WASM/favicon.ico" site/
+# In this demo there is a game behind them, so the pane's banner says so.
+grep -q 'Five invented students, no game behind them.' site/pane.html || { echo "the pane's banner text changed"; exit 1; }
+sed -i '' 's/Five invented students, no game behind them\./Five invented students, walking around in the game./' site/pane.html
 mb=$(( ($(cat "site/$release"/packs/*.pack "site/$release/luanti.wasm" | wc -c) + 500000) / 1000000 ))
 sed -e "s/@RELEASE@/$release/" -e "s/@SIZE@/$mb/" src/index.html > site/index.html
 touch site/.nojekyll

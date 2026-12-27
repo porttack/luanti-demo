@@ -1,12 +1,15 @@
 // Runs the demo in headless Chrome and reports whether it starts.
-//   node test/check.mjs [url] [--no-worker]   --no-worker blocks sw.js, as the control
+//   node test/check.mjs [url] [--no-worker] [--gates]
+//     --no-worker blocks sw.js, as the control
+//     --gates     sends a student through each gate, then the teacher, instead of trying the buttons
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 const url = process.argv.slice(2).find((a) => a.startsWith('http')) || 'http://127.0.0.1:4031/luanti-demo/';
 const control = process.argv.includes('--no-worker');
-const shot = path.join(os.tmpdir(), 'luanti-demo' + (control ? '-control' : '') + '.png');
+const gates = process.argv.includes('--gates');
+const shot = path.join(os.tmpdir(), 'luanti-demo' + (control ? '-control' : gates ? '-gates' : '') + '.png');
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-demo-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0',
   '--user-data-dir=' + prof, '--window-size=1280,800', '--no-first-run', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -37,17 +40,77 @@ console.log(T(), 'isolated:', await ev('crossOriginIsolated'), '| play button on
 let started = false;
 if (ready) {
   await ev("document.getElementById('play').click()");
+  // With the text pipe open, the engine's log goes to the launcher's hidden terminal. Copy it to the console.
+  for (let i = 0; i < 40 && !(await ev("typeof emloop_terminal_output === 'function'")); i++) await sleep(50);
+  await ev(`{ const was = emloop_terminal_output, dec = new TextDecoder(); let part = '';
+    window.emloop_terminal_output = (ptr, len) => { part += dec.decode(HEAPU8.slice(ptr, ptr + len)); const lines = part.split('\\n'); part = lines.pop(); lines.forEach((l) => console.log(l)); was(ptr, len); }; }`);
   for (let i = 0; i < 90 && !started; i++) { await sleep(500); started = await ev("typeof startState !== 'undefined' && startState === 'done' && !document.getElementById('start')"); }
   console.log(T(), 'first frame drawn:', started, '| note:', await ev("document.getElementById('note')?.textContent"));
-  if (started) await sleep(25000); // the first frame is the loading screen; give the world time
+  if (started) await sleep(14000); // the first frame is the loading screen; give the world time
   console.log(T(), 'still running:', await ev('!mtExited'), '| pane students:', await ev("document.querySelector('iframe').contentDocument.querySelectorAll('#list li').length"));
   console.log((await ev("typeof consoleText !== 'undefined' ? consoleText.slice(-14).join('\\n') : ''")) || log.slice(-14).join('\n'));
 }
+if (started && !control && await ev('!mtExited')) {
+  // The students: in the world, and doing what the pane's buttons say.
+  const cmd = (b) => ev(`document.querySelector('iframe').contentWindow.LuantiDemo.sim.handle('/api/command', ${JSON.stringify(b)}).status`);
+  const report = async () => {
+    const from = log.length;
+    await ev("sendTerminalInput('{\"cmd\":\"report\"}\\n')"); await sleep(1500);
+    const out = {};
+    for (const l of log.slice(from)) {
+      let m = /report (\w+) area=(\w+) want=(\w+) on=(\w+) paused=(\w+) team=(\d) drawn=(\w+) pos=(\S+)/.exec(l);
+      if (m) out[m[1]] = { area: m[2], on: m[4] === 'true', paused: m[5] === 'true', team: +m[6], drawn: m[7] === 'true', pos: m[8] };
+      m = /report teacher pos=(\S+)/.exec(l); if (m) out.teacher = m[1];
+    }
+    return out;
+  };
+  const picture = async (name) => { const p = await send('Page.captureScreenshot', { format: 'png' }); if (p?.data) fs.writeFileSync(shot.replace('.png', '-' + name + '.png'), Buffer.from(p.data, 'base64')); };
+  const ok = (what, pass, extra = '') => { console.log((pass ? 'ok   ' : 'FAIL ') + what, extra); if (!pass) process.exitCode = 1; };
+  for (const n of ['Biscuit', 'Pickle', 'Waffles', 'Noodle', 'Muffin']) await cmd({ cmd: 'hub', name: n });
+  await sleep(2500);
+  if (gates) {
+    const to = { Biscuit: 'survival', Waffles: 'creative', Pickle: 'ocean', Noodle: 'pvp', Muffin: 'museum' };
+    // Hold each one's place in the simulation, so chance does not move them during the test.
+    await ev(`(() => { const to = ${JSON.stringify(to)}; const sim = document.querySelector('iframe').contentWindow.LuantiDemo.sim;
+      setInterval(() => sim.students.forEach((s) => { s.area = to[s.name]; s.online = true; s.afk = false; s.idle = 0; }), 100); })()`);
+    const from = log.length;
+    const through = () => Object.entries(to).filter(([n, a]) => log.slice(from).some((l) => l.includes(`${n} went through the ${a} gate`)));
+    for (let i = 0; i < 40 && through().length < 5; i++) await sleep(500);
+    ok('a student walks through each gate', through().length === 5, through().map((x) => x.join(' > ')).join(', '));
+    for (const [name, area] of Object.entries(to)) {
+      await ev(`sendTerminalInput('{"cmd":"gate","area":"${area}"}\\n')`);
+      await sleep(2200); // the mod ignores a second gate for two seconds
+      if (area === 'ocean') await cmd({ cmd: 'visit', name, place: 'ocean' }); // the gate leads to the middle; this goes to the plot
+      let r;
+      for (let i = 0; i < 8; i++) { if (i) await sleep(700); r = await report(); if (r[name]?.drawn && Math.abs(parseFloat(r.teacher.slice(1)) - parseFloat(r[name].pos.slice(1))) < 400) break; }
+      ok('teacher through the ' + area + ' gate, ' + name + ' is there', !!r[name]?.drawn, 'teacher ' + r.teacher + ', ' + name + ' ' + r[name]?.pos);
+      await picture(area);
+    }
+  } else {
+  const a = await report(); await sleep(3000); const b = await report();
+  ok('five students known', Object.keys(b).filter((k) => k !== 'teacher').length === 5);
+  ok('students drawn on the hub', Object.values(b).filter((s) => s.drawn && s.area === 'hub').length >= 3, JSON.stringify(b));
+  ok('they walk', Object.keys(a).some((k) => a[k].drawn && b[k].drawn && a[k].pos !== b[k].pos));
+  await picture('hub');
+  await cmd({ cmd: 'pause_class', class: 'all' }); await cmd({ cmd: 'team_split', class: 'all', count: 2 }); await sleep(2000);
+  const c = await report(); await sleep(2500); const d = await report();
+  ok('paused ones stand still', Object.keys(d).filter((k) => d[k].paused && d[k].drawn).every((k) => c[k].pos === d[k].pos) && Object.values(d).some((s) => s.paused && s.drawn));
+  ok('teams reach the game', Object.values(d).filter((s) => s.team > 0).length >= 4);
+  await picture('teams'); console.log('     at', Object.entries(d).map(([k, v]) => k + ' ' + (v.pos || v)).join('  '));
+  await cmd({ cmd: 'block', name: 'Biscuit' }); await sleep(1800);
+  ok('unticking removes a student', (await report()).Biscuit?.drawn === false);
+  await cmd({ cmd: 'visit', name: 'Waffles', place: 'plot' }); await sleep(1500);
+  ok('plot button takes the teacher there', /^\(300\.0,25[01]\.\d,4/.test((await report()).teacher || ''), (await report()).teacher);
+  await cmd({ cmd: 'resume_class', class: 'all' }); await sleep(2500);
+  await picture('plot');
+  }
+}
 console.log('contacted:', [...hosts].join(', '));
+if (await ev("typeof mtExited !== 'undefined' && !!mtExited")) console.log('THE GAME QUIT:\n' + log.slice(-25).join('\n'));
 console.log(log.filter((l) => /EXCEPTION|ERROR/.test(l)).slice(0, 8).join('\n'));
 const png = await Promise.race([send('Page.captureScreenshot', { format: 'png' }), sleep(8000)]);
 if (png?.data) { fs.writeFileSync(shot, Buffer.from(png.data, 'base64')); console.log('picture:', shot); }
 ws.close(); chrome.kill();
 await new Promise((r) => { chrome.on('exit', r); setTimeout(r, 3000); });
 fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-process.exit(control ? (started ? 1 : 0) : (started ? 0 : 1));
+process.exit(control ? (started ? 1 : 0) : (started ? process.exitCode || 0 : 1));

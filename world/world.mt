@@ -8,3 +8,4 @@ creative_mode = false
 enable_damage = true
 load_mod_classroom = true
 load_mod_aaa_democonf = true
+load_mod_demo_students = true

@@ -9,4 +9,5 @@ deciding whether to try it. Shared rules are in `~/.claude/CLAUDE.md`. See READM
 - The classroom mod and the dashboard pane belong to `../luanti-classroom`, the engine to
   `../luanti-wasm`. Change them there, not here.
 - Ports: 4031 for the test page, 30077 for the world build.
-- Not checked: Safari, Firefox, Chromebooks, a real GitHub Pages address, walking through the portals.
+- The students' names, places and moves come from `../luanti-classroom/tools/dashboard/demo-sim.js`.
+- Not checked: Safari, Firefox, Chromebooks, a real GitHub Pages address. The ocean floor is very dark.
