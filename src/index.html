@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luanti Lab demo</title>
+<style>
+  body { margin: 0; background: #14181c; }
+  /* The launcher's own terminal, settings button and "New here?" note, as on the class sign-in page. */
+  #terminal_container, #console_dock, #console_button, #settings_panel, #coach_mark { display: none !important; }
+  #start {
+    position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center;
+    background: #14181c; color: #e8e8e8; font: 16px/1.5 system-ui, sans-serif;
+  }
+  #start > div { max-width: 26rem; padding: 1.5rem; }
+  #start h1 { font-size: 1.4rem; margin: 0 0 .6rem; }
+  #start button { font: inherit; padding: .6rem 1.2rem; border: 0; border-radius: 6px; background: #3d78b8; color: #fff; cursor: pointer; }
+  #start button:disabled { opacity: .5; cursor: default; }
+  #start progress { width: 100%; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="start"><div>
+  <h1>Luanti Lab demo</h1>
+  <p>Walk around the hub as the teacher, with the dashboard beside the game. The students in the dashboard are invented. Everything runs in this browser tab and nothing is saved.</p>
+  <p>It downloads about @SIZE@ MB. Most of the wait is the download. Use a computer with a keyboard and mouse.</p>
+  <p id="note" role="status"></p>
+  <button id="play" type="button" disabled>Play the demo</button>
+  <progress id="bar" max="100" value="0" hidden></progress>
+</div></div>
+<script>
+const RELEASE = '@RELEASE@';
+const PANE_WIDTH = 320;
+const start = document.getElementById('start');
+const note = document.getElementById('note');
+const play = document.getElementById('play');
+const bar = document.getElementById('bar');
+
+// On a server that cannot send the isolation headers, sw.js adds them. It only takes effect
+// from the next load, so the first visit reloads itself once.
+const RELOADS = 'demo_reloads';
+async function isolate() {
+  if (window.crossOriginIsolated) { sessionStorage.removeItem(RELOADS); return true; }
+  if (!('serviceWorker' in navigator)) return false;
+  await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  const n = Number(sessionStorage.getItem(RELOADS) || 0);
+  if (n >= 2) return false;
+  sessionStorage.setItem(RELOADS, String(n + 1));
+  location.reload();
+  return new Promise(() => {}); // the page is on its way out
+}
+isolate().catch(() => false).then((ok) => {
+  if (ok) play.disabled = false;
+  else note.textContent = 'This browser cannot run the demo here. Try a current Chrome or Edge, not in a private window.';
+});
+
+function loadScript(src) {
+  return new Promise((done, fail) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = done; s.onerror = () => fail(new Error('could not load ' + src));
+    document.head.appendChild(s);
+  });
+}
+
+function fail(message) {
+  if (!start.isConnected) document.body.appendChild(start);
+  bar.hidden = true;
+  note.textContent = message;
+  play.textContent = 'Start again';
+  play.hidden = false; play.disabled = false;
+  play.onclick = () => location.reload();
+}
+
+play.onclick = async () => {
+  play.hidden = true; bar.hidden = false; note.textContent = 'Loading...';
+  try { await loadScript(RELEASE + '/launcher.js'); } catch (err) { return fail(err.message); }
+  // The launcher takes over the whole body, so it comes first and this screen goes on top.
+  const mtl = new LuantiLauncher();
+  document.body.appendChild(start);
+  mtl.setStorage('memory'); // a clean world every visit
+  mtl.setLang('en', false);
+  mtl.setProxy('wss://none.invalid/', ''); // the world is in this tab: there is nothing to connect to
+  const loading = new Map();
+  mtl.onprogress = (task, fraction) => {
+    loading.set(task, fraction);
+    let sum = 0;
+    for (const v of loading.values()) sum += v;
+    bar.value = Math.floor(100 * sum / Math.max(loading.size, 9));
+  };
+  mtl.onerror = (message) => fail('The game stopped: ' + message);
+  mtl.onexit = () => fail('The game has ended.');
+
+  const args = new LuantiArgs();
+  args.go = true;
+  args.name = 'Teacher';
+  args.gameid = 'mineclone2';
+  args.world = '/luanti/worlds/demo';
+  args.packs = ['mineclone2', 'demoworld'];
+  mtl.launch(args);
+
+  const pane = document.createElement('iframe');
+  pane.src = 'pane.html'; pane.title = 'Teacher dashboard demo';
+  pane.style.cssText = 'position:fixed;top:0;right:0;height:100%;width:' + PANE_WIDTH +
+    'px;border:0;border-left:1px solid #333;z-index:50;background:#14181c';
+  document.body.appendChild(pane);
+  mtl.setSidePanelWidth(PANE_WIDTH);
+
+  // The game is up once it has drawn a frame. The launcher records that in startState.
+  const watch = setInterval(() => {
+    if (startState == 'done' && !mtExited) { clearInterval(watch); start.remove(); }
+    else if (startState == 'failed') { clearInterval(watch); fail('Could not start the game in this browser.'); }
+  }, 150);
+};
+</script>
+</body>
+</html>

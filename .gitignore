@@ -1,0 +1,4 @@
+# Built by build-site.sh. The engine and the game are other people's work, copied in at build time.
+site/
+.build/
+.DS_Store
