@@ -23,7 +23,8 @@ pack game mineclone2 & pack world demoworld & wait
 
 version=$(cd "site/$release" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
 sed -e "s/@VERSION@/$version/" -e "s/@RELEASE@/$release/" src/sw.js > site/sw.js
-cp "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" "$WASM/favicon.ico" site/
+cp "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" site/
+cp "$CLASSROOM/assets/img/favicon.ico" "$CLASSROOM/assets/img/favicon.svg" "$CLASSROOM/assets/img/apple-touch-icon.png" site/
 # In this demo there is a game behind them, so the pane's banner says so.
 grep -q 'Five invented students, no game behind them.' site/pane.html || { echo "the pane's banner text changed"; exit 1; }
 sed -i '' 's/Five invented students, no game behind them\./Five invented students, walking around in the game./' site/pane.html
