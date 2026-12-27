@@ -27,6 +27,9 @@ cp "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" "$WASM/fav
 # In this demo there is a game behind them, so the pane's banner says so.
 grep -q 'Five invented students, no game behind them.' site/pane.html || { echo "the pane's banner text changed"; exit 1; }
 sed -i '' 's/Five invented students, no game behind them\./Five invented students, walking around in the game./' site/pane.html
+# Below the students: how to get around in the game.
+grep -q '<ul id="list"></ul>' site/pane.html || { echo "the pane's student list changed"; exit 1; }
+sed -i '' '/<ul id="list"><\/ul>/r src/hints.html' site/pane.html
 mb=$(( ($(cat "site/$release"/packs/*.pack "site/$release/luanti.wasm" | wc -c) + 500000) / 1000000 ))
 game=$(sed -n "s/^version *= *//p" "$VOXELIBRE/game.conf")
 sed -e "s/@GAME@/$game/" -e "s/@RELEASE@/$release/" -e "s/@SIZE@/$mb/" src/index.html > site/index.html

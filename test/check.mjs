@@ -117,6 +117,21 @@ if (again && started) {
   await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
   ok('plot button takes the teacher there', /^\(300\.0,25[01]\.\d,4/.test((await report()).teacher || ''), (await report()).teacher);
   await cmd({ cmd: 'resume_class', class: 'all' }); await sleep(2500);
+  // The hints under the students name these keys. Press them for real.
+  ok('hints are under the students', await ev("!!document.querySelector('iframe').contentDocument.querySelector('#list + #hints')"));
+  const key = async (k, code, vk, text, hold = 60) => {
+    await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key: k, code, windowsVirtualKeyCode: vk, text });
+    await sleep(hold);
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk });
+    await sleep(80);
+  };
+  const xz = async () => ((await report()).teacher || '(0,0,0)').slice(1, -1).split(',').map(Number);
+  const w0 = await xz(); await key('w', 'KeyW', 87, 'w', 1200); const w1 = await xz();
+  ok('W walks', Math.hypot(w1[0] - w0[0], w1[2] - w0[2]) > 1, w0 + ' -> ' + w1);
+  await key('/', 'Slash', 191, '/'); await sleep(600);
+  for (const c of 'hub') await key(c, 'Key' + c.toUpperCase(), c.toUpperCase().charCodeAt(0), c);
+  await key('Enter', 'Enter', 13, '\r'); await sleep(1500);
+  const h = await xz(); ok('/hub returns to the hub', Math.abs(h[0]) < 3 && Math.abs(h[2] + 2) < 3, String(h));
   await picture('plot');
   }
 }
