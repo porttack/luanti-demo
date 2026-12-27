@@ -17,6 +17,8 @@
   #start button { font: inherit; padding: .6rem 1.2rem; border: 0; border-radius: 6px; background: #3d78b8; color: #fff; cursor: pointer; }
   #start button:disabled { opacity: .5; cursor: default; }
   #start progress { width: 100%; }
+  #start small { display: block; margin-top: 1.5rem; color: #9aa5b0; line-height: 1.4; }
+  #start a { color: #8cf; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -28,6 +30,11 @@
   <p id="note" role="status"></p>
   <button id="play" type="button" disabled>Play the demo</button>
   <progress id="bar" max="100" value="0" hidden></progress>
+  <small>Made with <a href="https://github.com/luanti-org/luanti">Luanti</a> (LGPL 2.1 or later), in the
+  <a href="https://github.com/porttack/luanti-wasm">browser build</a> by paradust7 with small changes;
+  <a href="https://content.luanti.org/packages/Wuzzy/mineclone2/">VoxeLibre</a> @GAME@ (GPL 3 or later), with its music left out; and the
+  <a href="https://github.com/porttack/luanti-classroom">classroom mod</a> (GPL 3 or later).
+  <a href="https://github.com/porttack/luanti-demo">How this demo is built</a>.</small>
 </div></div>
 <script>
 const RELEASE = '@RELEASE@';

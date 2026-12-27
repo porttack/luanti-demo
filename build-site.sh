@@ -26,7 +26,8 @@ cp src/sw.js "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" 
 grep -q 'Five invented students, no game behind them.' site/pane.html || { echo "the pane's banner text changed"; exit 1; }
 sed -i '' 's/Five invented students, no game behind them\./Five invented students, walking around in the game./' site/pane.html
 mb=$(( ($(cat "site/$release"/packs/*.pack "site/$release/luanti.wasm" | wc -c) + 500000) / 1000000 ))
-sed -e "s/@RELEASE@/$release/" -e "s/@SIZE@/$mb/" src/index.html > site/index.html
+game=$(sed -n "s/^version *= *//p" "$VOXELIBRE/game.conf")
+sed -e "s/@GAME@/$game/" -e "s/@RELEASE@/$release/" -e "s/@SIZE@/$mb/" src/index.html > site/index.html
 touch site/.nojekyll
 rm -rf .build
 ls -la "site/$release/packs"; du -sh site

@@ -3,8 +3,8 @@
 -- they change place, stop when paused, and wear their team's colour on their name.
 --
 -- The page sends one JSON object per line down the engine's terminal pipe (standard input):
---   {"students":[{"n":"Biscuit","c":1,"on":true,"a":"hub","p":false,"t":0,"still":false,"flag":false},...]}
---   {"cmd":"hub","name":"Biscuit"}   {"cmd":"visit","name":"Biscuit","place":"plot"}
+--   {"students":[{"n":"Sprocket","c":1,"on":true,"a":"hub","p":false,"t":0,"still":false,"flag":false},...]}
+--   {"cmd":"hub","name":"Sprocket"}   {"cmd":"visit","name":"Sprocket","place":"plot"}
 --   {"cmd":"say","text":"..."}       {"cmd":"report"} {"cmd":"gate","area":"ocean"}  (for the test)
 -- Only the browser build has that pipe, and there a read never waits. On a desktop server it would,
 -- so the page's launcher turns this mod's reading on with the setting demo_students_pipe. Mods may

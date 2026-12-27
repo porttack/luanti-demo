@@ -66,10 +66,10 @@ if (started && !control && await ev('!mtExited')) {
   };
   const picture = async (name) => { const p = await send('Page.captureScreenshot', { format: 'png' }); if (p?.data) fs.writeFileSync(shot.replace('.png', '-' + name + '.png'), Buffer.from(p.data, 'base64')); };
   const ok = (what, pass, extra = '') => { console.log((pass ? 'ok   ' : 'FAIL ') + what, extra); if (!pass) process.exitCode = 1; };
-  for (const n of ['Biscuit', 'Pickle', 'Waffles', 'Noodle', 'Muffin']) await cmd({ cmd: 'hub', name: n });
+  for (const n of ['Sprocket', 'Gizmo', 'Widget', 'Servo', 'Bolt']) await cmd({ cmd: 'hub', name: n });
   await sleep(2500);
   if (gates) {
-    const to = { Biscuit: 'survival', Waffles: 'creative', Pickle: 'ocean', Noodle: 'pvp', Muffin: 'museum' };
+    const to = { Sprocket: 'survival', Widget: 'creative', Gizmo: 'ocean', Servo: 'pvp', Bolt: 'museum' };
     // Hold each one's place in the simulation, so chance does not move them during the test.
     await ev(`(() => { const to = ${JSON.stringify(to)}; const sim = document.querySelector('iframe').contentWindow.LuantiDemo.sim;
       setInterval(() => sim.students.forEach((s) => { s.area = to[s.name]; s.online = true; s.afk = false; s.idle = 0; }), 100); })()`);
@@ -97,9 +97,9 @@ if (started && !control && await ev('!mtExited')) {
   ok('paused ones stand still', Object.keys(d).filter((k) => d[k].paused && d[k].drawn).every((k) => c[k].pos === d[k].pos) && Object.values(d).some((s) => s.paused && s.drawn));
   ok('teams reach the game', Object.values(d).filter((s) => s.team > 0).length >= 4);
   await picture('teams'); console.log('     at', Object.entries(d).map(([k, v]) => k + ' ' + (v.pos || v)).join('  '));
-  await cmd({ cmd: 'block', name: 'Biscuit' }); await sleep(1800);
-  ok('unticking removes a student', (await report()).Biscuit?.drawn === false);
-  await cmd({ cmd: 'visit', name: 'Waffles', place: 'plot' }); await sleep(1500);
+  await cmd({ cmd: 'block', name: 'Sprocket' }); await sleep(1800);
+  ok('unticking removes a student', (await report()).Sprocket?.drawn === false);
+  await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
   ok('plot button takes the teacher there', /^\(300\.0,25[01]\.\d,4/.test((await report()).teacher || ''), (await report()).teacher);
   await cmd({ cmd: 'resume_class', class: 'all' }); await sleep(2500);
   await picture('plot');

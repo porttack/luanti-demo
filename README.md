@@ -25,6 +25,12 @@ Status (2026-12-26): works on this Mac, served the way GitHub Pages would serve 
 
 VoxeLibre's music is left out of the download, because the demo has music switched off.
 
+## Publish
+
+    ./publish.sh    # builds site/ and replaces the gh-pages branch with it
+
+The branch holds one commit, replaced each time, so old copies of the game do not pile up in the repo.
+
 ## Licences
 
-Not settled. Before publishing: choose a licence for this repo, and link the source of what the page ships: Luanti (LGPL 2.1 or later) with our engine patch, VoxeLibre (GPL 3 or later, media under its own licences, with a note that the music was removed) and the classroom mod (GPL 3 or later).
+No licence has been chosen yet for this repo's own files. The page ships other people's work, credited and linked on its first screen: Luanti (LGPL 2.1 or later) in paradust7's browser build with our patch (`classroom-engine.patch` in `porttack/luanti-wasm`), VoxeLibre (GPL 3 or later, media under its own licences, music left out) and the classroom mod (GPL 3 or later). VoxeLibre's licence and credit files are inside the pack.
