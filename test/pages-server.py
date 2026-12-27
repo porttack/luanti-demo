@@ -12,6 +12,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "max-age=600")
         super().end_headers()
     def log_message(self, *a): pass
+    def log_request(self, code='-', size='-'): print(code, self.path, flush=True)
 port = int(sys.argv[1]) if len(sys.argv) > 1 else 4031
 print(f"http://127.0.0.1:{port}/luanti-demo/", flush=True)
 http.server.ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()

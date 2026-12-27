@@ -21,7 +21,9 @@ cp -R world/aaa_democonf world/demo_students "$CLASSROOM/mod/classroom" "$W/worl
 pack() { (cd ".build/$1" && COPYFILE_DISABLE=1 tar cf - luanti) | zstd -19 -T0 -q -f -o "site/$release/packs/$2.pack"; }
 pack game mineclone2 & pack world demoworld & wait
 
-cp src/sw.js "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" "$WASM/favicon.ico" site/
+version=$(cd "site/$release" && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-12)
+sed -e "s/@VERSION@/$version/" -e "s/@RELEASE@/$release/" src/sw.js > site/sw.js
+cp "$CLASSROOM/assets/demo/pane.html" "$CLASSROOM/assets/demo/sim.js" "$WASM/favicon.ico" site/
 # In this demo there is a game behind them, so the pane's banner says so.
 grep -q 'Five invented students, no game behind them.' site/pane.html || { echo "the pane's banner text changed"; exit 1; }
 sed -i '' 's/Five invented students, no game behind them\./Five invented students, walking around in the game./' site/pane.html

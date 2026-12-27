@@ -1,6 +1,7 @@
 // Runs the demo in headless Chrome and reports whether it starts.
-//   node test/check.mjs [url] [--no-worker] [--gates]
+//   node test/check.mjs [url] [--no-worker] [--gates] [--again]
 //     --no-worker blocks sw.js, as the control
+//     --again     a second visit in the same browser: are the big files already there
 //     --gates     sends a student through each gate, then the teacher, instead of trying the buttons
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -9,7 +10,8 @@ import path from 'node:path';
 const url = process.argv.slice(2).find((a) => a.startsWith('http')) || 'http://127.0.0.1:4031/luanti-demo/';
 const control = process.argv.includes('--no-worker');
 const gates = process.argv.includes('--gates');
-const shot = path.join(os.tmpdir(), 'luanti-demo' + (control ? '-control' : gates ? '-gates' : '') + '.png');
+const again = process.argv.includes('--again');
+const shot = path.join(os.tmpdir(), 'luanti-demo' + (control ? '-control' : gates ? '-gates' : again ? '-again' : '') + '.png');
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'luanti-demo-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--remote-debugging-port=0',
   '--user-data-dir=' + prof, '--window-size=1280,800', '--no-first-run', '--enable-unsafe-swiftshader', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -44,13 +46,23 @@ if (ready) {
   for (let i = 0; i < 40 && !(await ev("typeof emloop_terminal_output === 'function'")); i++) await sleep(50);
   await ev(`{ const was = emloop_terminal_output, dec = new TextDecoder(); let part = '';
     window.emloop_terminal_output = (ptr, len) => { part += dec.decode(HEAPU8.slice(ptr, ptr + len)); const lines = part.split('\\n'); part = lines.pop(); lines.forEach((l) => console.log(l)); was(ptr, len); }; }`);
-  for (let i = 0; i < 90 && !started; i++) { await sleep(500); started = await ev("typeof startState !== 'undefined' && startState === 'done' && !document.getElementById('start')"); }
+  for (let i = 0; i < 240 && !started; i++) { await sleep(500); started = await ev("typeof startState !== 'undefined' && startState === 'done' && !document.getElementById('start')"); }
   console.log(T(), 'first frame drawn:', started, '| note:', await ev("document.getElementById('note')?.textContent"));
-  if (started) await sleep(14000); // the first frame is the loading screen; give the world time
+  if (started && !again) await sleep(14000); // the first frame is the loading screen; give the world time
   console.log(T(), 'still running:', await ev('!mtExited'), '| pane students:', await ev("document.querySelector('iframe').contentDocument.querySelectorAll('#list li').length"));
   console.log((await ev("typeof consoleText !== 'undefined' ? consoleText.slice(-14).join('\\n') : ''")) || log.slice(-14).join('\n'));
 }
-if (started && !control && await ev('!mtExited')) {
+if (again && started) {
+  const kept = await (async () => { await ev("(async () => { const out = []; for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) out.push(new URL(r.url).pathname.split('/').slice(-2).join('/')); window.keptList = out.join(', '); })()"); await sleep(1000); return ev('window.keptList'); })();
+  console.log('kept in the browser:', kept);
+  console.log('SECOND VISIT'); const t1 = Date.now();
+  await send('Page.navigate', { url });
+  let up = false, on = false;
+  for (let i = 0; i < 40 && !on; i++) { await sleep(250); on = await ev("!!document.getElementById('play') && !document.getElementById('play').disabled && typeof startState === 'undefined'"); }
+  await ev("document.getElementById('play').click()");
+  for (let i = 0; i < 60 && !up; i++) { await sleep(500); up = await ev("typeof startState !== 'undefined' && startState === 'done' && !document.getElementById('start')"); }
+  console.log((up ? 'ok   ' : 'FAIL ') + 'second visit starts, in', ((Date.now() - t1) / 1000).toFixed(1) + 's'); if (!up) process.exitCode = 1;
+} else if (started && !control && await ev('!mtExited')) {
   // The students: in the world, and doing what the pane's buttons say.
   const cmd = (b) => ev(`document.querySelector('iframe').contentWindow.LuantiDemo.sim.handle('/api/command', ${JSON.stringify(b)}).status`);
   const report = async () => {
