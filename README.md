@@ -2,6 +2,8 @@
 
 A demo of the Luanti Lab hub world and teacher dashboard that runs entirely in a browser tab. There is no server behind it: the page carries the game engine (WebAssembly), the VoxeLibre game, a small ready-built world and the dashboard with five invented students. It is made to be hosted as plain files, on GitHub Pages for example.
 
+The classroom mod, the dashboard and the lessons this demonstrates are in [porttack/luanti-classroom](https://github.com/porttack/luanti-classroom) ([README](https://github.com/porttack/luanti-classroom/blob/main/README.md)), with the documentation at [luanti-classroom.porttack.com](https://luanti-classroom.porttack.com/).
+
 Status (2026-12-26): published at https://porttack.github.io/luanti-demo/. The five students walk around in the world, and these dashboard controls reach the game: the checkboxes, Pause, Hub, teams and their names, the plot icons, messages, opening and closing worlds, team roles and "Look only" (both shown on name tags), the notes question and "Open on their screens" (which opens the notebook on your own screen). The capture the flag score is simulated: the students go to the PvP area but do not play it out. Block counts and passwords have nothing behind them in the demo.
 
 ## Build and try it
