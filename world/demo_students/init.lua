@@ -51,7 +51,12 @@ local function say(text) core.log("action", "[demo] " .. text) end
 
 local function centre(area, computer)
 	local c = PLACES[area]
-	return c.x + (c.plot and (computer or 1) * 100 or 0), c.z, c
+	if c.plot then
+		-- the classroom mod knows where the plots are
+		local x, z = classroom.plot_center({ computer = computer or 1, z = c.z }, c.x)
+		return x, z, c
+	end
+	return c.x, c.z, c
 end
 
 local function near_centre(area, computer, r)

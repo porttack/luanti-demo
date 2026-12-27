@@ -3,5 +3,5 @@ lbm_introduction_times = mcl_mapgen_core:fix_incorrect_seagrass~0;mcl_mapgen_cor
 lbm_introduction_times_version = 1
 time_of_day = 12000
 last_clear_objects_time = 0
-game_time = 44
+game_time = 41
 EnvArgsEnd

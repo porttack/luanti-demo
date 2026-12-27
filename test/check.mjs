@@ -117,7 +117,7 @@ if (again && started) {
   await cmd({ cmd: 'block', name: 'Sprocket' }); await sleep(1800);
   ok('unticking removes a student', (await report()).Sprocket?.drawn === false);
   await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
-  ok('plot button takes the teacher there', /^\(300\.0,25[01]\.\d,4/.test((await report()).teacher || ''), (await report()).teacher);
+  ok('plot button takes the teacher there', /^\(175\.0,25[01]\.\d,4/.test((await report()).teacher || ''), (await report()).teacher);
   await cmd({ cmd: 'resume_class', class: 'all' }); await sleep(2500);
   // The hints under the students name these keys. Press them for real.
   ok('hints are under the students', await ev("!!document.querySelector('iframe').contentDocument.querySelector('#list + #hints')"));
@@ -138,7 +138,7 @@ if (again && started) {
   // The pane's newer controls, as the game sees them. The teacher goes to a creative plot first.
   const where = async () => (await xz())[0];
   await cmd({ cmd: 'hub', name: 'Widget' }); await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
-  ok('teacher is at a creative plot', Math.abs(await where() - 300) < 5);
+  ok('teacher is at a creative plot', Math.abs(await where() - 175) < 5);
   await cmd({ cmd: 'area_open', place: 'creative', open: false }); await sleep(2500);
   ok('closing creative bounces the teacher to the hub', Math.abs(await where()) < 3 && (await report()).classroom?.closed === 'creative');
   await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
