@@ -82,6 +82,9 @@ if (again && started) {
   await sleep(2500);
   if (gates) {
     const to = { Sprocket: 'survival', Widget: 'creative', Gizmo: 'ocean', Servo: 'pvp', Bolt: 'museum' };
+    // Everyone on the hub first: one who is offline would appear at the far side without walking.
+    await ev("document.querySelector('iframe').contentWindow.LuantiDemo.sim.students.forEach((s) => { s.online = true; s.area = 'hub'; s.afk = false; })");
+    for (let i = 0; i < 10; i++) { const r = await report(); if (Object.values(r).filter((s) => s.drawn && s.area === 'hub').length === 5) break; }
     // Hold each one's place in the simulation, so chance does not move them during the test.
     await ev(`(() => { const to = ${JSON.stringify(to)}; const sim = document.querySelector('iframe').contentWindow.LuantiDemo.sim;
       setInterval(() => sim.students.forEach((s) => { s.area = to[s.name]; s.online = true; s.afk = false; s.idle = 0; }), 100); })()`);
