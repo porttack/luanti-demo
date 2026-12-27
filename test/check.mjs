@@ -73,6 +73,8 @@ if (again && started) {
       let m = /report (\w+) area=(\w+) want=(\w+) on=(\w+) paused=(\w+) team=(\d) drawn=(\w+) pos=(\S+)/.exec(l);
       if (m) out[m[1]] = { area: m[2], on: m[4] === 'true', paused: m[5] === 'true', team: +m[6], drawn: m[7] === 'true', pos: m[8] };
       m = /report teacher pos=(\S+)/.exec(l); if (m) out.teacher = m[1];
+      m = /nametag (\w+) (.+)$/.exec(l); if (m && out[m[1]]) out[m[1]].tag = m[2];
+      m = /classroom closed=(\S*) team1=(.*?) question=(.*)$/.exec(l); if (m) out.classroom = { closed: m[1], team1: m[2], question: m[3] };
     }
     return out;
   };
@@ -103,7 +105,7 @@ if (again && started) {
     }
   } else {
   const a = await report(); await sleep(3000); const b = await report();
-  ok('five students known', Object.keys(b).filter((k) => k !== 'teacher').length === 5);
+  ok('five students known', Object.keys(b).filter((k) => k !== 'teacher' && k !== 'classroom').length === 5);
   ok('students drawn on the hub', Object.values(b).filter((s) => s.drawn && s.area === 'hub').length >= 3, JSON.stringify(b));
   ok('they walk', Object.keys(a).some((k) => a[k].drawn && b[k].drawn && a[k].pos !== b[k].pos));
   await picture('hub');
@@ -111,7 +113,7 @@ if (again && started) {
   const c = await report(); await sleep(2500); const d = await report();
   ok('paused ones stand still', Object.keys(d).filter((k) => d[k].paused && d[k].drawn).every((k) => c[k].pos === d[k].pos) && Object.values(d).some((s) => s.paused && s.drawn));
   ok('teams reach the game', Object.values(d).filter((s) => s.team > 0).length >= 4);
-  await picture('teams'); console.log('     at', Object.entries(d).map(([k, v]) => k + ' ' + (v.pos || v)).join('  '));
+  await picture('teams'); console.log('     at', Object.entries(d).filter(([k]) => k !== 'classroom').map(([k, v]) => k + ' ' + (v.pos || v)).join('  '));
   await cmd({ cmd: 'block', name: 'Sprocket' }); await sleep(1800);
   ok('unticking removes a student', (await report()).Sprocket?.drawn === false);
   await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
@@ -133,6 +135,33 @@ if (again && started) {
   await key('Enter', 'Enter', 13, '\r'); await sleep(1500);
   const h = await xz(); ok('/hub returns to the hub', Math.abs(h[0]) < 3 && Math.abs(h[2] + 2) < 3, String(h));
   await picture('plot');
+  // The pane's newer controls, as the game sees them. The teacher goes to a creative plot first.
+  const where = async () => (await xz())[0];
+  await cmd({ cmd: 'hub', name: 'Widget' }); await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
+  ok('teacher is at a creative plot', Math.abs(await where() - 300) < 5);
+  await cmd({ cmd: 'area_open', place: 'creative', open: false }); await sleep(2500);
+  ok('closing creative bounces the teacher to the hub', Math.abs(await where()) < 3 && (await report()).classroom?.closed === 'creative');
+  await cmd({ cmd: 'visit', name: 'Widget', place: 'plot' }); await sleep(1500);
+  ok('the plot button does not go into a closed world', Math.abs(await where()) < 3);
+  await picture('closed');
+  await cmd({ cmd: 'area_open', place: 'creative', open: true });
+  await cmd({ cmd: 'team_name', team: 1, name: 'Reef Crew' });
+  await cmd({ cmd: 'role_set', name: 'Gizmo', role: 1 });
+  await cmd({ cmd: 'hub', name: 'Gizmo' }); await sleep(3000);
+  const e = await report();
+  ok('the world opens again', e.classroom?.closed === '');
+  ok('the team name reaches the game', e.classroom?.team1 === 'Reef Crew', e.classroom?.team1);
+  ok('the role is on the name tag', /Gizmo \(Architect\)/.test(e.Gizmo?.tag || ''), e.Gizmo?.tag);
+  await cmd({ cmd: 'note_question', text: 'What do you see on the sea floor?' }); await cmd({ cmd: 'note_open', class: 'all' }); await sleep(2500);
+  ok('the question reaches the game', (await report()).classroom?.question === 'What do you see on the sea floor?');
+  await picture('notebook');
+  await key('Escape', 'Escape', 27); await sleep(800);
+  // Does the game still hear the pane while its menu is open?
+  await key('Escape', 'Escape', 27); await sleep(1500);
+  await picture('menu');
+  await cmd({ cmd: 'team_name', team: 1, name: 'Heard' }); await sleep(2000);
+  const f = await report();
+  console.log('     with the game menu open, the pane is heard at once:', f.classroom?.team1 === 'Heard');
   }
 }
 console.log('contacted:', [...hosts].join(', '));

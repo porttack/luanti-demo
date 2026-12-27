@@ -1,9 +1,13 @@
 -- The demo's invented students. The dashboard pane beside the game decides where each one is
 -- (its simulation is the only one). This mod acts it out: they wander, walk through a gate when
--- they change place, stop when paused, and wear their team's colour on their name.
+-- they change place, stop when paused, and wear their team's colour on their name, with their
+-- team role and "look only" after it. Closing a world, the notes question and team names are
+-- handed to the classroom mod, so the gates and the notebook behave as they do in class.
 --
 -- The page sends one JSON object per line down the engine's terminal pipe (standard input):
---   {"students":[{"n":"Sprocket","c":1,"on":true,"a":"hub","p":false,"t":0,"still":false,"flag":false},...]}
+--   {"students":[{"n":"Sprocket","c":1,"on":true,"a":"hub","p":false,"t":0,"still":false,"flag":false,"role":"","look":false},...]}
+--   {"cmd":"area_open","place":"ocean","open":false}   {"cmd":"team_name","team":1,"name":"..."}
+--   {"cmd":"note_question","text":"..."}   {"cmd":"note_open"}
 --   {"cmd":"hub","name":"Sprocket"}   {"cmd":"visit","name":"Sprocket","place":"plot"}
 --   {"cmd":"say","text":"..."}       {"cmd":"report"} {"cmd":"gate","area":"ocean"}  (for the test)
 -- Only the browser build has that pipe, and there a read never waits. On a desktop server it would,
@@ -94,7 +98,8 @@ end
 local function label(self, st)
 	local w = st.want
 	local team = classroom and classroom.TEAMS and classroom.TEAMS[w.t or 0]
-	local text = st.name .. (w.flag and " (has a flag)" or "") .. (w.p and " (paused)" or "")
+	local text = st.name .. (type(w.role) == "string" and w.role ~= "" and (" (" .. w.role .. ")") or "")
+		.. (w.flag and " (has a flag)" or "") .. (w.p and " (paused)" or "") .. (w.look and " (look only)" or "")
 	local color = team and team.color or "#ffffff"
 	if self.label ~= text .. color then
 		self.label = text .. color
@@ -204,6 +209,11 @@ end
 local function visit(name, place)
 	local st, player = students[name], core.get_connected_players()[1]
 	if not st or not player then return end
+	local area = place == "ocean" and "ocean" or "creative"
+	if classroom and classroom.area_open and not classroom.area_open(area) then
+		core.chat_send_player(player:get_player_name(), core.colorize("#ffdd55", "The " .. area .. " area is closed. Open it first."))
+		return
+	end
 	local x, z, c = centre(place == "ocean" and "ocean" or "creative", st.want.c)
 	player:set_pos({ x = x, y = 251, z = z - 6 })
 	player:set_look_horizontal(0)
@@ -215,6 +225,16 @@ local function report()
 		local p = st.ent and st.ent:get_pos()
 		say(string.format("report %s area=%s want=%s on=%s paused=%s team=%d drawn=%s pos=%s", name, st.area, st.want.a,
 			tostring(st.want.on), tostring(st.want.p), st.want.t or 0, tostring(p ~= nil), p and core.pos_to_string(p, 1) or "-"))
+		local ent = st.ent and st.ent:get_properties()
+		if ent then say("nametag " .. name .. " " .. ent.nametag) end
+	end
+	if classroom and classroom.places_status then
+		local closed = {}
+		for _, place in ipairs(classroom.places_status()) do
+			if not place.open then closed[#closed + 1] = place.key end
+		end
+		say("classroom closed=" .. table.concat(closed, ",") .. " team1=" .. classroom.team_name(1)
+			.. " question=" .. classroom.note_question())
 	end
 	local me = core.get_connected_players()[1]
 	if me then say("report teacher pos=" .. core.pos_to_string(me:get_pos(), 1)) end
@@ -241,6 +261,17 @@ local function heard(line)
 	elseif m.cmd == "visit" then visit(m.name, m.place)
 	elseif m.cmd == "say" then core.chat_send_all(core.colorize("#ffdd55", "Teacher: " .. tostring(m.text)))
 	elseif m.cmd == "report" then report()
+	elseif m.cmd == "area_open" and classroom and PLACES[m.place] and m.place ~= "hub" and type(m.open) == "boolean" then
+		classroom.set_area_open(m.place, m.open)
+		core.chat_send_all(core.colorize("#ffdd55", "The " .. m.place .. " area is " .. (m.open and "open" or "closed") .. "."))
+	elseif m.cmd == "team_name" and classroom and classroom.TEAMS[m.team] and type(m.name) == "string" then
+		classroom.set_team_name(m.team, m.name)
+	elseif m.cmd == "note_question" and classroom and type(m.text) == "string" then
+		classroom.set_note_question(m.text)
+	elseif m.cmd == "note_open" and classroom then
+		-- In class this opens on the students' screens. Here it opens on yours, so you see theirs.
+		local me = core.get_connected_players()[1]
+		if me then classroom.open_notes(me:get_player_name()) end
 	elseif m.cmd == "gate" and PLACES[m.area] then -- what stepping into a gate does, for the test
 		local me = core.get_connected_players()[1]
 		if me and classroom and classroom.send_to_area then classroom.send_to_area(me, m.area, true) end

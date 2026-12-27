@@ -89,13 +89,16 @@ function connectPane(pane, mtl) {
     if (!sim) {
       sim = pane.contentWindow.LuantiDemo && pane.contentWindow.LuantiDemo.sim;
       if (!sim) return;
-      sim.connect((b) => { if (['hub', 'visit', 'say'].includes(b.cmd)) setTimeout(() => send(b), 0); });
+      const HEARD = ['hub', 'visit', 'say', 'area_open', 'team_name', 'note_question', 'note_open'];
+      sim.connect((b) => { if (HEARD.includes(b.cmd)) setTimeout(() => send(b), 0); });
     }
     const s = sim.state();
     mtl.setMute(s.mute);
     const flags = new Set(s.ctf.flatMap((g) => Object.values(g.carriers)).filter(Boolean));
+    const role = (p) => (p.role ? s.role_defs[p.role - 1].name : '');
     const students = [
-      ...s.players.map((p) => ({ n: p.name, c: p.computer, on: true, a: p.area, p: p.paused, t: p.team, still: p.idle_s > 0, flag: flags.has(p.name) })),
+      ...s.players.map((p) => ({ n: p.name, c: p.computer, on: true, a: p.area, p: p.paused, t: p.team, still: p.idle_s > 0, flag: flags.has(p.name),
+        role: role(p), look: p.limits[p.area] === 'look' })),
       ...s.not_online.map((p) => ({ n: p.name, c: p.computer, on: false, t: p.team })),
     ].sort((a, b) => a.n.localeCompare(b.n));
     const text = JSON.stringify(students);
