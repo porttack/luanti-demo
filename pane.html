@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Luanti Lab dashboard (demo)</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-width: 220px; font: 14px/1.35 system-ui, sans-serif; background: #14181c; color: #e8e8e8; }
+  header { position: sticky; top: 0; z-index: 2; background: #1b2025; padding: 8px 10px; border-bottom: 1px solid #333c45; }
+  h1 { margin: 0 0 6px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  h1 .dot { width: 9px; height: 9px; border-radius: 50%; background: #5cb85c; flex: none; }
+  h1 .dot.stale { background: #d9534f; }
+  h1 .count { margin-left: auto; font-weight: 400; color: #9aa5b0; font-size: 13px; }
+  .row { display: flex; gap: 6px; margin-top: 6px; }
+  .row.all button { flex: 1; padding: 5px 4px; font-size: 13px; }
+  select, input[type=text], input[type=password], input[type=number], textarea, button {
+    font: inherit; color: inherit; background: #232a31; border: 1px solid #424c56; border-radius: 4px; padding: 5px 7px;
+  }
+  select, input[type=text], input[type=password], textarea { flex: 1; min-width: 0; }
+  input[type=number] { width: 58px; flex: none; }
+  textarea { resize: vertical; font-size: 13px; }
+  #listbox { padding: 8px 10px 0; font-size: 12px; }
+  #listbox summary { cursor: pointer; }
+  #listbox p { margin: 6px 0 0; color: #8d99a5; }
+  #listbox p#lresult { color: #cfd8e0; overflow-wrap: anywhere; }
+  button { cursor: pointer; }
+  button:hover { background: #2d363e; }
+  button.warn { border-color: #8a5a2b; }
+  button.danger { border-color: #8a2b2b; }
+  button.main { background: #3d78b8; border-color: #3d78b8; color: #fff; }
+  #list { list-style: none; margin: 0; padding: 0; }
+  #list li { flex-wrap: wrap; display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-bottom: 1px solid #262d34; min-height: 30px; }
+  #list li.paused { background: #2b2420; }
+  #list li.blocked .name { text-decoration: line-through; color: #8d99a5; }
+  #list li.away .name { color: #9aa5b0; font-weight: 400; }
+  #list label { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; cursor: pointer; }
+  .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .comp { color: #8d99a5; font-size: 12px; flex: none; }
+  .status { flex: none; font-size: 12px; color: #9aa5b0; white-space: nowrap; }
+  .status.at-hub { color: #9aa5b0; } .status.at-creative { color: #7fb8f0; } .status.at-ocean { color: #5fd0d8; }
+  .status.at-survival { color: #8fd18b; } .status.at-pvp { color: #f08a8a; } .status.at-museum { color: #e6c86e; }
+  .status.idle { color: #f0d27a; } .status.slow { color: #f0a8a8; } .status.paused { color: #f0a868; }
+  .acts { flex: none; display: flex; gap: 3px; }
+  .more { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 2px 24px; }
+  .limit { flex-basis: 100%; display: flex; align-items: center; gap: 0; font-size: 12px; }
+  .limit span { width: 58px; color: #9aa5b0; }
+  .limit button { border-radius: 0; margin-left: -1px; }
+  .limit button.on { background: #3d78b8; border-color: #3d78b8; color: #fff; }
+  .limit button.on.off-limits { background: #8a2b2b; border-color: #8a2b2b; }
+  .sub { flex-basis: 100%; padding-left: 24px; margin-top: -3px; font-size: 12px; color: #8d99a5; }
+  .sub b { font-weight: 600; color: #f0a868; }
+  .places { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 12px; }
+  .places label { display: flex; align-items: center; gap: 4px; }
+  .assign { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; font-size: 12px; }
+  .assign button { display: flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 12px; border-radius: 10px; }
+  .assign button.on { border-color: #fff; background: #3d78b8; }
+  .assign i { width: 10px; height: 10px; border-radius: 50%; }
+  #brushline { margin-top: 6px; padding: 4px 6px; background: #3d78b8; border-radius: 4px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  #brushline span { flex: 1; }
+  #list li.brushing label { cursor: copy; }
+  .role { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; }
+  .role input[type=text] { padding: 1px 5px; font-size: 12px; }
+  .role label { display: flex; align-items: center; gap: 2px; }
+  .pwrow { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; }
+  .pwrow input { flex-basis: 100%; padding: 2px 6px; font-size: 13px; }
+  .note { flex-basis: 100%; padding: 2px 0 2px 24px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: #cfd8e0; }
+  .tiny { padding: 1px 6px; font-size: 12px; }
+  .teamdot { width: 12px; height: 12px; padding: 0; border-radius: 50%; border: 1.5px solid #7f8a96; flex: none; }
+  .icon { padding: 2px 3px; line-height: 0; }
+  .icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .cls { padding: 1px 8px; font-size: 12px; border-radius: 10px; }
+  .cls.on { background: #3d78b8; border-color: #3d78b8; color: #fff; }
+  h2 { margin: 0; padding: 8px 10px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #8d99a5; font-weight: 600; }
+  #toast { min-height: 18px; padding: 4px 10px; font-size: 12px; color: #9fd8a0; }
+  #toast.bad { color: #f0a8a8; }
+  #login { padding: 18px 12px; }
+  #login h1 { margin-bottom: 12px; font-size: 17px; }
+  #loginmsg { color: #f0a8a8; min-height: 18px; font-size: 13px; margin-top: 8px; }
+  [hidden] { display: none !important; }
+  .empty { padding: 14px 10px; color: #8d99a5; }
+  #demo { padding: 4px 10px; background: #3b3320; color: #f0d27a; font-size: 12px; border-bottom: 1px solid #5a4d2b; }
+  #logout { display: none; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <h1>Luanti Lab dashboard</h1>
+  <form id="loginform">
+    <input type="password" id="pw" autocomplete="current-password" placeholder="Teacher password" required>
+    <p style="margin:6px 0 0;font-size:12px;color:#8d99a5">The one you use as teacher in the game.</p>
+    <div class="row"><button class="main" style="flex:1" type="submit">Sign in</button></div>
+    <div id="loginmsg" role="alert"></div>
+  </form>
+</div>
+
+<div id="demo">Demo. Five invented students, walking around in the game. Reload to start over.</div>
+<div id="app" hidden>
+  <header>
+    <h1><span class="dot" id="dot"></span><span id="title">Luanti Lab</span><span class="count" id="count"></span></h1>
+    <div class="chips" id="chips" role="group" aria-label="Classes"></div>
+    <div class="row all">
+      <button id="blockoff" type="button" title="Turn Luanti time off for the students in these classes who are not online">Uncheck offline</button>
+      <button id="blockall" class="warn" type="button" title="Turn it off for everyone in these classes. Students online are removed.">Uncheck all</button>
+      <button id="allowall" type="button" title="Turn it on for everyone in these classes">Check all</button>
+    </div>
+    <div class="row">
+      <button id="pauseall" class="tiny" type="button" title="Hold the students online in these classes in place">Pause online</button>
+      <button id="resumeall" class="tiny" type="button">Resume online</button>
+      <select id="showsel" aria-label="Show" style="padding:1px 4px;font-size:12px"><option value="all">Everyone</option><option value="online">Online</option><option value="blocked">Blocked</option><option value="team">By team</option></select>
+    </div>
+    <details id="worldbox" class="row" style="display:block" hidden>
+      <summary id="worldsum" style="cursor:pointer;font-size:12px">Worlds</summary>
+      <div class="places" id="places" title="Unticked worlds are closed. Everyone in one, teachers too, goes back to the hub."></div>
+    </details>
+    <details id="teambox" class="row" style="display:block">
+      <summary style="cursor:pointer;font-size:12px">Teams, capture the flag</summary>
+      <div class="row" style="margin-top:4px">
+        <select id="tcount" aria-label="Number of teams" style="flex:none;padding:1px 4px;font-size:12px"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select>
+        <button id="tsplit" class="tiny" type="button" title="Split the students online in these classes into this many teams at random">Make teams</button>
+        <button id="tclear" class="tiny" type="button" title="Take everyone in these classes off their teams">Clear teams</button>
+      </div>
+      <div class="assign" id="teamchips" role="group" aria-label="Assign students to a team"><span>Assign</span></div>
+      <div class="row" id="teamnamerow" hidden><input type="text" id="tname" maxlength="20" placeholder="Your name for this team" aria-label="Team name"><button id="trename" class="tiny" type="button">Rename</button></div>
+      <label style="font-size:12px;display:flex;gap:5px;align-items:center;margin-top:6px" title="Team builds: each student can also place and dig in the plots of the others on their team.">
+        <input type="checkbox" id="tshare"> Teammates can build in each other's plots</label>
+      <div class="row" style="margin-top:4px">
+        <select id="cgoal" aria-label="Points to win" style="flex:none;padding:1px 4px;font-size:12px" title="Points to win"><option>1</option><option>2</option><option selected>3</option><option>5</option><option>10</option></select>
+        <button id="cstart" class="tiny" type="button" title="Start capture the flag for the one class chosen above. Needs students on two or more teams.">Start flag game</button>
+        <button id="cstop" class="tiny warn" type="button" title="End the game for the chosen class">Stop</button>
+      </div>
+    </details>
+    <details id="rolebox" class="row" style="display:block" hidden>
+      <summary style="cursor:pointer;font-size:12px">Team roles</summary>
+      <div id="roledefs" title="What each role can do in creative and ocean. A student with no role can do everything."></div>
+      <div class="assign" id="rolechips" role="group" aria-label="Assign students a role"><span>Assign</span></div>
+      <div class="row">
+        <button id="rdeal" class="tiny" type="button" title="Give the roles around each team, at random">Deal to teams</button>
+        <button id="rrotate" class="tiny" type="button" title="Everyone moves to the next role">Rotate</button>
+        <button id="rclear" class="tiny" type="button" title="Take the roles away in these classes">Clear</button>
+      </div>
+    </details>
+    <details id="notebox" class="row" style="display:block">
+      <summary id="notesum" style="cursor:pointer;font-size:12px">Notes</summary>
+      <div class="row"><input type="text" id="nquestion" maxlength="300" placeholder="Question for students to answer" aria-label="Question"><button id="nask" class="tiny" type="button">Ask</button></div>
+      <div class="row">
+        <button id="nopen" class="tiny" type="button" title="Open the notebook on the screens of the students online in these classes">Open on their screens</button>
+        <button id="ndownload" class="tiny" type="button" title="Every note so far, as a spreadsheet file">Download all</button>
+      </div>
+      <label style="font-size:12px;display:flex;gap:5px;align-items:center;margin-top:6px"><input type="checkbox" id="shownotes"> Show answers under names</label>
+    </details>
+    <div id="brushline" hidden><span id="brushtext"></span><button id="brushdone" class="tiny" type="button">Done</button></div>
+    <div id="ctfline" style="font-size:12px;padding:2px 0;color:#f0d27a" hidden></div>
+    <div class="row">
+      <label style="font-size:12px;display:flex;gap:5px;align-items:center" title="Turns the game sound off in every browser client. The desktop game is not affected.">
+        <input type="checkbox" id="mute"> Sound off for everyone</label>
+      <label id="countslabel" style="font-size:12px;display:flex;gap:5px;align-items:center;margin-left:auto" title="How many blocks each student has placed, and that are still there, in creative and in the ocean" hidden>
+        <input type="checkbox" id="showcounts"> Block counts</label>
+    </div>
+    <form class="row" id="sayform">
+      <input type="text" id="saytext" maxlength="200" placeholder="Message to everyone">
+      <button type="submit">Send</button>
+    </form>
+  </header>
+  <div id="toast" role="status"></div>
+  <div id="msg" class="empty" hidden></div>
+  <ul id="list"></ul>
+  <div id="hints">
+    <h2>Getting around</h2>
+    <dl>
+      <dt>Click the game</dt><dd>to look around with the mouse</dd>
+      <dt>W A S D</dt><dd>walk</dd>
+      <dt>Space</dt><dd>jump</dd>
+      <dt>Esc</dt><dd>free the mouse to use this panel. Click Continue to go back to the game.</dd>
+      <dt>Gates</dt><dd>walk into one to go there</dd>
+      <dt>/hub</dt><dd>type it and press Enter to return to the hub</dd>
+    </dl>
+  </div>
+  <style>
+    #hints { margin-top: 10px; border-top: 2px solid #424c56; padding-bottom: 8px; }
+    #hints dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 0; padding: 4px 10px; font-size: 13px; }
+    #hints dt { font-weight: 600; } #hints dd { margin: 0; color: #9aa5b0; }
+  </style>
+  <details id="listbox">
+    <summary>Class list: add and delete students</summary>
+    <p id="lnone" hidden>There is no class list, so anyone can join. Once a name is on it, only listed students can.</p>
+    <div class="row"><select id="lclass" aria-label="Class to add to"></select></div>
+    <form class="row" id="laddform">
+      <input type="text" id="lname" maxlength="60" placeholder="First and last name" aria-label="First and last name, or the exact name">
+      <input type="number" id="lcomp" min="1" max="999" placeholder="Desk" aria-label="Computer number" title="Computer number, which decides their plot. Left empty, they get a free one.">
+      <button type="submit" class="tiny">Add</button>
+    </form>
+    <p>"Eric Brown" signs in as EricB. You can also type EricB.</p>
+    <div class="row"><textarea id="ltext" rows="4" placeholder="Or paste a class, one student a line:&#10;Eric Brown 7&#10;Maria Cruz 12" aria-label="Class list to add"></textarea></div>
+    <div class="row"><button id="limport" type="button" class="tiny">Add these students</button></div>
+    <p id="lresult" role="status"></p>
+    <div class="row"><button id="ldelclass" type="button" class="tiny danger"></button></div>
+    <p>Deleting takes a name off the list. The account and everything built are kept.</p>
+  </details>
+  <div style="padding:10px"><button id="logout" class="tiny" type="button">Sign out</button></div>
+</div>
+
+<script src="sim.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const AREAS = { hub: 'hub', creative: 'creative', survival: 'survival', pvp: 'pvp', museum: 'museum', ocean: 'ocean', elsewhere: 'elsewhere' };
+let state = null;
+let timer = null;
+// Which classes the buttons and the list use. Saved in the browser.
+let sel = { all: true, set: [] };
+try { const x = JSON.parse(localStorage.getItem('dash_classes') || ''); if (x && typeof x.all === 'boolean' && Array.isArray(x.set)) sel = x; } catch {}
+const saveSel = () => localStorage.setItem('dash_classes', JSON.stringify(sel));
+const inSel = (c) => sel.all || sel.set.includes(c);
+const classArg = () => (sel.all ? 'all' : [...sel.set].sort((a, b) => a - b));
+const whereText = () => (sel.all ? 'every class' : sel.set.length === 1 ? classLabel(sel.set[0]) : 'the chosen classes');
+
+async function api(path, body) {
+  const opt = { headers: { 'X-Dashboard': '1' }, credentials: 'same-origin' };
+  if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  let data = {};
+  try { data = await r.json(); } catch {}
+  return { status: r.status, data };
+}
+
+function show(which) {
+  $('login').hidden = which !== 'login';
+  $('app').hidden = which !== 'app';
+}
+
+function toast(text, bad) {
+  const el = $('toast');
+  el.textContent = text || '';
+  el.className = bad ? 'bad' : '';
+  clearTimeout(toast.t);
+  if (text) toast.t = setTimeout(() => { el.textContent = ''; }, 4000);
+}
+
+function classLabel(c) { return c === 0 ? 'No class' : 'Class ' + c; }
+function inClass(p) { return inSel(p.class); }
+
+function idleText(s) {
+  if (s < 60) return null;
+  const m = Math.floor(s / 60);
+  return m < 60 ? 'idle ' + m + 'm' : 'idle ' + Math.floor(m / 60) + 'h';
+}
+
+function chip(text, cls) {
+  const s = document.createElement('span');
+  s.className = 'chip' + (cls ? ' ' + cls : '');
+  s.textContent = text;
+  return s;
+}
+
+async function command(cmd) {
+  const r = await api('api/command', cmd);
+  if (r.status === 401) { stop(); show('login'); return; }
+  if (r.status !== 200) { toast(r.data.error || 'Not sent', true); return; }
+  toast('Sent');
+  setTimeout(refresh, 900);
+}
+
+// A tick or untick takes a second or two to come back in the state. Until it does, show what was
+// just chosen, so the box does not jump back.
+const pending = new Map(); // name -> { allowed, until }
+function shownAllowed(p) {
+  const x = pending.get(p.name);
+  if (x && x.until > Date.now() && x.allowed !== p.allowed) return x.allowed;
+  pending.delete(p.name);
+  return p.allowed;
+}
+
+const PLACE_NAMES = { creative: 'Creative', ocean: 'Ocean', survival: 'Survival', pvp: 'PvP', museum: 'Museum' };
+const placeHold = new Map(); // key -> { open, until }, so a box does not jump back while the server catches up
+function renderPlaces() {
+  const places = state.places || [];
+  $('worldbox').hidden = !places.length;
+  $('countslabel').hidden = !places.length;
+  if (!places.length) return;
+  const box = $('places');
+  if (!box.children.length) {
+    for (const p of places) {
+      const label = document.createElement('label');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.place = p.key;
+      cb.addEventListener('change', () => {
+        placeHold.set(p.key, { open: cb.checked, until: Date.now() + 5000 });
+        command({ cmd: 'area_open', place: p.key, open: cb.checked });
+        renderPlaces();
+      });
+      label.append(cb, PLACE_NAMES[p.key] || p.key);
+      box.appendChild(label);
+    }
+  }
+  const closed = [];
+  for (const p of places) {
+    const hold = placeHold.get(p.key);
+    const open = hold && hold.until > Date.now() && hold.open !== p.open ? hold.open : p.open;
+    const cb = box.querySelector('[data-place="' + p.key + '"]');
+    if (cb) cb.checked = open;
+    if (!open) closed.push(PLACE_NAMES[p.key] || p.key);
+  }
+  $('worldsum').textContent = closed.length ? 'Worlds (closed: ' + closed.join(', ') + ')' : 'Worlds (all open)';
+}
+
+// The thin line under a student: what they are kept from, and, if asked for, what they have built.
+function subLine(p) {
+  const bits = [];
+  const role = (state.role_defs || [])[held('role', p) - 1];
+  if (role) bits.push(document.createTextNode(role.name));
+  for (const k of ['survival', 'pvp']) {
+    const l = p.limits && p.limits[k];
+    if (l) { const b = document.createElement('b'); b.textContent = PLACE_NAMES[k] + (l === 'ban' ? ' banned' : ' look only'); bits.push(b); }
+  }
+  if ($('showcounts').checked && p.built_creative != null) {
+    bits.push(document.createTextNode('creative ' + p.built_creative + ', ocean ' + p.built_ocean));
+  }
+  if (!bits.length) return null;
+  const line = document.createElement('div'); line.className = 'sub';
+  bits.forEach((b, i) => { if (i) line.append(' \u00b7 '); line.append(b); });
+  return line;
+}
+
+// Survival and PvP, each: play, look only, or banned.
+function limitRow(p, place) {
+  const row = document.createElement('div'); row.className = 'limit';
+  const what = document.createElement('span'); what.textContent = PLACE_NAMES[place]; row.appendChild(what);
+  const now = (p.limits && p.limits[place]) || 'play';
+  for (const [level, text, title] of [
+    ['play', 'Play', 'Nothing held back'],
+    ['look', 'Look only', 'May walk around, but not dig, build, fight, open chests or pick things up'],
+    ['ban', 'Banned', 'Kept out; sent to the hub if inside'],
+  ]) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.className = 'tiny' + (now === level ? ' on' : '') + (level === 'play' ? '' : ' off-limits');
+    b.textContent = text; b.title = title; b.setAttribute('aria-pressed', now === level ? 'true' : 'false');
+    b.addEventListener('click', () => command({ cmd: 'limit', name: p.name, place, level }));
+    row.appendChild(b);
+  }
+  return row;
+}
+
+// Assign mode: pick a team (or role) above, then tap students to put them in it.
+let brush = null; // { kind: 'team' or 'role', n } where n 0 means take it away
+const holds = new Map(); // kind:name -> { value, until }, so a tap shows at once
+function held(kind, p) {
+  const key = kind + ':' + p.name;
+  const x = holds.get(key);
+  if (x && x.until > Date.now() && x.value !== (p[kind] || 0)) return x.value;
+  holds.delete(key);
+  return p[kind] || 0;
+}
+function paint(p) {
+  const value = held(brush.kind, p) === brush.n ? 0 : brush.n;
+  holds.set(brush.kind + ':' + p.name, { value, until: Date.now() + 5000 });
+  if (brush.kind === 'team') command({ cmd: 'team_set', name: p.name, team: value });
+  else command({ cmd: 'role_set', name: p.name, role: value });
+  render();
+}
+function setBrush(b) {
+  brush = b && brush && brush.kind === b.kind && brush.n === b.n ? null : b;
+  if (brush && brush.kind === 'team' && brush.n > 0) {
+    const d = (state.team_defs || [])[brush.n - 1];
+    $('tname').value = d && d.name !== d.colour ? d.name : '';
+  }
+  render();
+}
+
+// One button per thing that can be assigned, built once and then only relabelled.
+function chipsFor(box, kind, items) {
+  if (box.querySelectorAll('button').length !== items.length) {
+    for (const b of box.querySelectorAll('button')) b.remove();
+    for (const item of items) {
+      const b = document.createElement('button'); b.type = 'button';
+      const dot = document.createElement('i'); const text = document.createElement('span');
+      b.append(dot, text);
+      b.addEventListener('click', () => setBrush({ kind, n: item.n }));
+      box.appendChild(b);
+    }
+  }
+  box.querySelectorAll('button').forEach((b, i) => {
+    const item = items[i];
+    b.firstChild.style.background = item.color || 'transparent';
+    b.firstChild.hidden = !item.color;
+    b.lastChild.textContent = item.text;
+    b.title = item.title;
+    const on = !!brush && brush.kind === kind && brush.n === item.n;
+    b.className = on ? 'on' : '';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+
+function renderTeams(people) {
+  const defs = state.team_defs || [];
+  const count = (n) => people.filter((p) => held('team', p) === n).length;
+  chipsFor($('teamchips'), 'team', [
+    ...defs.map((d, i) => ({ n: i + 1, color: d.color, text: String(count(i + 1)), title: d.name + ': ' + count(i + 1) + ' students' })),
+    { n: 0, text: 'none', title: 'Take students off their team' },
+  ]);
+  if (!(shareHold > Date.now())) $('tshare').checked = state.team_share === true;
+  const d = brush && brush.kind === 'team' && defs[brush.n - 1];
+  $('teamnamerow').hidden = !d;
+  renderRoles(people);
+  $('brushline').hidden = !brush;
+  if (brush && brush.kind === 'team') {
+    $('brushtext').textContent = brush.n ? 'Tap students to put them on the ' + d.name + ' team.' : 'Tap students to take them off their team.';
+  } else if (brush) {
+    const role = (state.role_defs || [])[brush.n - 1];
+    $('brushtext').textContent = role ? 'Tap students to make them ' + role.name + '.' : 'Tap students to take their role away.';
+  }
+}
+
+// Each role: its name and what it may do.
+const ABILITIES = [['place', 'Place'], ['dig', 'Break'], ['fly', 'Fly']];
+const roleHold = []; // per role, until when not to overwrite what was just changed
+function renderRoles(people) {
+  const roles = state.role_defs || [];
+  $('rolebox').hidden = !roles.length;
+  if (!roles.length) return;
+  const box = $('roledefs');
+  if (box.children.length !== roles.length) {
+    box.textContent = '';
+    roles.forEach((_, i) => {
+      const row = document.createElement('div'); row.className = 'role';
+      const name = document.createElement('input'); name.type = 'text'; name.maxLength = 20; name.setAttribute('aria-label', 'Role ' + (i + 1) + ' name');
+      row.appendChild(name);
+      const boxes = ABILITIES.map(([key, text]) => {
+        const label = document.createElement('label');
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.key = key;
+        label.append(cb, text); row.appendChild(label);
+        return cb;
+      });
+      const send = () => {
+        roleHold[i] = Date.now() + 5000;
+        const cmd = { cmd: 'role_def', role: i + 1, name: name.value };
+        for (const cb of boxes) cmd[cb.dataset.key] = cb.checked;
+        command(cmd);
+      };
+      name.addEventListener('change', send);
+      for (const cb of boxes) cb.addEventListener('change', send);
+      box.appendChild(row);
+    });
+  }
+  [...box.children].forEach((row, i) => {
+    if (roleHold[i] > Date.now()) return;
+    const name = row.querySelector('input[type=text]');
+    if (document.activeElement !== name) name.value = roles[i].name;
+    for (const cb of row.querySelectorAll('input[type=checkbox]')) cb.checked = roles[i][cb.dataset.key];
+  });
+  const count = (n) => people.filter((p) => held('role', p) === n).length;
+  chipsFor($('rolechips'), 'role', [
+    ...roles.map((r, i) => ({ n: i + 1, text: r.name + ' ' + count(i + 1), title: r.name + ': ' + count(i + 1) + ' students' })),
+    { n: 0, text: 'none', title: 'Take students\u2019 roles away' },
+  ]);
+}
+let shareHold = 0;
+
+// The question, and how many of the students in these classes have answered it.
+function renderNotes(people) {
+  const q = state.note_question || '';
+  if (document.activeElement !== $('nquestion') && !(noteHold > Date.now())) $('nquestion').value = q;
+  const n = people.filter((p) => p.note).length;
+  $('notesum').textContent = 'Notes' + (q || n ? ' (' + n + ' of ' + people.length + ' answered)' : '');
+}
+let noteHold = 0;
+
+// Typing a new password for one student.
+let pw = null; // { name, value, visible }
+// Short, all lowercase, easy to say out loud.
+const WORDS_A = ['blue', 'red', 'green', 'gold', 'quick', 'calm', 'bright', 'happy', 'snowy', 'sunny', 'brave', 'tiny', 'giant', 'silver', 'purple', 'lucky'];
+const WORDS_B = ['frog', 'otter', 'robot', 'panda', 'comet', 'river', 'maple', 'falcon', 'turtle', 'rocket', 'cactus', 'pebble', 'walrus', 'kite', 'acorn', 'whale'];
+const pickWord = (list) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
+
+function passwordRow() {
+  const row = document.createElement('form'); row.className = 'pwrow';
+  const input = document.createElement('input'); input.type = pw.visible ? 'text' : 'password'; input.value = pw.value;
+  input.maxLength = 64; input.autocomplete = 'new-password'; input.placeholder = 'New password for ' + pw.name; input.setAttribute('aria-label', input.placeholder);
+  input.addEventListener('input', () => { pw.value = input.value; });
+  const b = (text, fn, type) => { const x = document.createElement('button'); x.type = type || 'button'; x.className = 'tiny'; x.textContent = text; if (fn) x.addEventListener('click', fn); return x; };
+  row.append(input,
+    b('Save', null, 'submit'),
+    b(pw.visible ? 'Hide' : 'Show', () => { pw.visible = !pw.visible; render(); }),
+    b('Make one up', () => { pw.value = pickWord(WORDS_A) + pickWord(WORDS_B); pw.visible = true; render(); }),
+    b('Cancel', () => { pw = null; render(); }));
+  row.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (pw.value.length < 4 || pw.value !== pw.value.trim()) { toast('Use at least 4 characters, with no space at either end', true); return; }
+    const cmd = { cmd: 'set_password', name: pw.name, password: pw.value };
+    pw = null; render();
+    await command(cmd);
+  });
+  return row;
+}
+
+// Changes to the class list. The server's answer comes back in the state a moment later,
+// and stays on screen under Class list.
+let waiting = null; // { id, left } of the change whose answer is still to come
+let classPicked = false; // the teacher chose the class to add to
+async function rosterCommand(cmd) {
+  const r = await api('api/command', cmd);
+  if (r.status === 401) { stop(); show('login'); return false; }
+  if (r.status !== 200) { $('lresult').textContent = r.data.error || 'Not sent'; toast(r.data.error || 'Not sent', true); return false; }
+  waiting = { id: r.data.id, left: r.data.skipped || [] };
+  $('lresult').textContent = 'Sent\u2026';
+  setTimeout(refresh, 900);
+  return true;
+}
+
+// The students on the list in one class: everyone not online, and those online who are on it.
+const listedIn = (c) => [
+  ...state.players.filter((p) => !p.staff && p.listed !== false),
+  ...state.not_online,
+].filter((p) => p.class === c);
+
+function renderList() {
+  const select = $('lclass');
+  const max = state.max_class || 10;
+  if (select.options.length !== max + 1) {
+    select.textContent = '';
+    for (let c = 0; c <= max; c++) {
+      const o = document.createElement('option'); o.value = c; o.textContent = c === 0 ? 'Add to no class' : 'Add to class ' + c; select.appendChild(o);
+    }
+    classPicked = false;
+  }
+  if (!classPicked) select.value = String(singleClass() ?? 0);
+  $('lnone').hidden = state.roster_on !== false;
+  const c = singleClass();
+  const n = c === null ? 0 : listedIn(c).length;
+  const del = $('ldelclass');
+  del.disabled = !n;
+  del.textContent = c === null ? 'Delete a class: choose one class at the top'
+    : 'Delete ' + (c === 0 ? 'the students with no class' : 'class ' + c) + ' (' + n + ')';
+  if (waiting) {
+    const done = (state.results || []).find((r) => r.id === waiting.id);
+    if (done) {
+      const left = waiting.left.length ? ' Left out: ' + waiting.left.join('; ') : '';
+      $('lresult').textContent = done.text + left;
+      toast(done.text, !done.ok);
+      if (done.ok) { $('ltext').value = ''; $('lname').value = ''; $('lcomp').value = ''; }
+      waiting = null;
+    }
+  }
+}
+
+function render(fromTimer) {
+  if (!state) return;
+  const dot = $('dot');
+  if (state.offline) {
+    dot.className = 'dot stale';
+    $('msg').hidden = false; $('msg').textContent = state.reason || 'No data.';
+    $('list').textContent = ''; $('count').textContent = '';
+    return;
+  }
+  dot.className = 'dot' + (state.stale ? ' stale' : '');
+  dot.title = state.stale ? 'No update for ' + state.age_s + ' s' : 'Live';
+  const online = state.players.filter((p) => !p.staff).map((p) => ({ ...p, online: true }));
+  const rest = state.not_online.map((p) => ({ ...p, online: false, paused: false }));
+  const everyone = [...online, ...rest];
+  const classes = [...new Set([0, ...everyone.map((p) => p.class)])].sort((a, b) => a - b);
+
+  // Class chips: All, then one per class. Several can be on at once.
+  const chips = $('chips');
+  const key = classes.join(',') + '|' + sel.all + '|' + sel.set.join(',');
+  if (chips.dataset.key !== key) {
+    chips.dataset.key = key;
+    chips.textContent = '';
+    const lbl = document.createElement('span'); lbl.className = 'lbl'; lbl.textContent = 'Classes'; chips.appendChild(lbl);
+    const mk = (text, on, click, title) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cls' + (on ? ' on' : '');
+      b.textContent = text; b.title = title; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.addEventListener('click', click); chips.appendChild(b);
+    };
+    mk('All', sel.all, () => { sel = { all: true, set: [] }; saveSel(); render(); }, 'Every class');
+    for (const c of classes) {
+      mk(c === 0 ? 'none' : String(c), !sel.all && sel.set.includes(c), () => {
+        const set = new Set(sel.all ? [] : sel.set);
+        if (set.has(c)) set.delete(c); else set.add(c);
+        sel = set.size ? { all: false, set: [...set] } : { all: true, set: [] };
+        saveSel(); render();
+      }, classLabel(c));
+    }
+  }
+
+  const mode = $('showsel').value;
+  const inThese = everyone.filter(inClass);
+  let shown = inThese;
+  if (mode === 'online') shown = shown.filter((p) => p.online);
+  if (mode === 'blocked') shown = shown.filter((p) => !shownAllowed(p));
+  const teamOrder = (p) => held('team', p) || 99;
+  shown = [...shown].sort((a, b) => a.class - b.class || (mode === 'team' ? teamOrder(a) - teamOrder(b) : 0) || (a.computer ?? 1e9) - (b.computer ?? 1e9) || a.name.localeCompare(b.name));
+
+  const nOn = inThese.filter((p) => p.online).length;
+  const nAllowed = inThese.filter((p) => shownAllowed(p)).length;
+  const nPaused = inThese.filter((p) => p.paused).length;
+  if (!(muteHold > Date.now())) $('mute').checked = state.mute === true;
+  renderCtf();
+  renderPlaces();
+  renderTeams(inThese);
+  renderNotes(inThese);
+  renderList();
+  $('count').textContent = nOn + ' on, ' + nAllowed + '/' + inThese.length + ' checked' + (nPaused ? ', ' + nPaused + ' paused' : '');
+  $('msg').hidden = !state.stale && inThese.length > 0;
+  $('msg').textContent = state.stale ? 'No update for ' + state.age_s + ' s. The server may be stopped.' : (inThese.length ? '' : 'No students on the roster.');
+
+  const ul = $('list');
+  // Leave the list alone while a password is being typed into it.
+  if (fromTimer === true && pw && ul.querySelector('.pwrow')) return;
+  const keepScroll = window.scrollY;
+  ul.textContent = '';
+  for (const p of shown) {
+    const allowed = shownAllowed(p);
+    const li = document.createElement('li');
+    li.className = (p.paused ? 'paused ' : '') + (!allowed ? 'blocked ' : '') + (!p.online ? 'away' : '') + (brush ? ' brushing' : '');
+    const label = document.createElement('label');
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = allowed;
+    cb.title = allowed ? 'Luanti time is on. Untick to turn it off.' : 'Luanti time is off. Tick to turn it on.';
+    cb.addEventListener('change', () => {
+      pending.set(p.name, { allowed: cb.checked, until: Date.now() + 5000 });
+      command({ cmd: cb.checked ? 'allow' : 'block', name: p.name });
+    });
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = p.name; name.title = p.name;
+    const dot = document.createElement('button'); dot.type = 'button'; dot.className = 'teamdot';
+    const team = held('team', p);
+    const tdef = team > 0 && (state.team_defs || [])[team - 1];
+    dot.style.background = tdef ? tdef.color : 'transparent';
+    dot.title = tdef ? p.name + ' is on the ' + tdef.name + ' team. Click for the next team.' : p.name + ' has no team. Click to choose one.';
+    dot.setAttribute('aria-label', dot.title);
+    dot.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (brush) return paint(p);
+      const n = parseInt($('tcount').value, 10) || 2;
+      command({ cmd: 'team_set', name: p.name, team: (p.team + 1) > n ? 0 : p.team + 1 });
+    });
+    if (brush) {
+      cb.disabled = true;
+      label.addEventListener('click', (e) => { e.preventDefault(); paint(p); });
+    }
+    label.append(cb, dot, name);
+    if (p.computer != null) { const c = document.createElement('span'); c.className = 'comp'; c.textContent = '#' + p.computer; label.appendChild(c); }
+    li.appendChild(label);
+    // The place they are in, always: hub, creative, ocean, survival, pvp, museum, in that place's colour.
+    // Paused replaces it; idle turns it yellow and a slow connection red. Detail is in the tooltip.
+    // Nothing for a student not online.
+    if (p.online) {
+      const st = document.createElement('span'); st.className = 'status';
+      const idle = idleText(p.idle_s);
+      const place = AREAS[p.area] || p.area;
+      st.textContent = p.paused ? 'paused' : place;
+      st.classList.add('at-' + (AREAS[p.area] ? p.area : 'elsewhere'));
+      if (p.paused) st.classList.add('paused'); else if (idle) st.classList.add('idle');
+      if (p.ping_ms > 400) st.classList.add('slow');
+      st.title = place + (p.ping_ms != null ? ', ping ' + p.ping_ms + ' ms' : '') + (p.paused ? ', paused' : '') + (idle ? ', ' + idle : '');
+      li.appendChild(st);
+    }
+    // Always on the line: go to their plot, go to their ocean plot, and a menu button.
+    const acts = document.createElement('span'); acts.className = 'acts';
+    if (p.computer != null) {
+      const go = (place, title, svg) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'tiny icon';
+        b.title = title + ' ' + p.name; b.setAttribute('aria-label', b.title); b.innerHTML = svg;
+        b.addEventListener('click', () => command({ cmd: 'visit', name: p.name, place }));
+        return b;
+      };
+      acts.append(
+        go('plot', 'Go to the plot of', '<svg viewBox="0 0 16 16"><path d="M8 14.5S3 10 3 6.5a5 5 0 0 1 10 0C13 10 8 14.5 8 14.5z"/><circle cx="8" cy="6.5" r="1.7"/></svg>'),
+        go('ocean', 'Go to the ocean plot of', '<svg viewBox="0 0 16 16"><path d="M1 6c1.7-2 3.3-2 5 0s3.3 2 5 0 3-2 4 0M1 11c1.7-2 3.3-2 5 0s3.3 2 5 0 3-2 4 0"/></svg>'),
+      );
+    }
+    const more = document.createElement('button'); more.type = 'button'; more.className = 'tiny icon';
+    more.textContent = '\u22ef'; more.title = 'More for ' + p.name; more.setAttribute('aria-label', more.title);
+    more.setAttribute('aria-expanded', openName === p.name ? 'true' : 'false');
+    more.addEventListener('click', () => { openName = openName === p.name ? '' : p.name; pw = null; render(); });
+    acts.appendChild(more);
+    li.appendChild(acts);
+    const line = subLine(p);
+    if (line) li.appendChild(line);
+    if ($('shownotes').checked && p.note) {
+      const note = document.createElement('div'); note.className = 'note'; note.textContent = p.note; li.appendChild(note);
+    }
+    // Pause, hub and the password, on a second line only while this student's menu is open.
+    if (openName === p.name) {
+      const box = document.createElement('div'); box.className = 'more';
+      const tb = (text, title, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tiny'; b.textContent = text; b.title = title; b.addEventListener('click', fn); return b; };
+      if (p.online) {
+        box.append(
+          tb(p.paused ? 'Go' : 'Pause', p.paused ? 'Let them move and build again' : 'Hold them in place and stop building', () => command({ cmd: p.paused ? 'resume' : 'pause', name: p.name })),
+          tb('Hub', 'Send to the hub', () => command({ cmd: 'hub', name: p.name })),
+        );
+      }
+      box.append(tb('Clear password', 'They choose a new password at their next sign-in', () => {
+        if (confirm('Clear the password for ' + p.name + '? They choose a new one at their next sign-in, and are signed out now if online.')) command({ cmd: 'reset_password', name: p.name });
+      }));
+      box.append(tb('Set password', 'Choose their password yourself', () => { pw = { name: p.name, value: '', visible: false }; render(); }));
+      if (!p.online || p.listed !== false) {
+        const del = tb('Delete', 'Take them off the class list', () => {
+          if (confirm('Delete ' + p.name + ' from the class list? They are signed out now if online, and can\'t join again. Their account and builds are kept.')) rosterCommand({ cmd: 'roster_remove', name: p.name });
+        });
+        del.classList.add('danger');
+        box.append(del);
+      }
+      if (pw && pw.name === p.name) box.append(passwordRow());
+      if (state.places) box.append(limitRow(p, 'survival'), limitRow(p, 'pvp'));
+      li.appendChild(box);
+    }
+    ul.appendChild(li);
+  }
+  window.scrollTo(0, keepScroll);
+  // The last result the server reported, if it was a refusal.
+  const bad = (state.results || []).filter((r) => !r.ok).pop();
+  if (bad && bad.id !== render.lastBad) { render.lastBad = bad.id; toast(bad.text || 'The server refused that', true); }
+}
+
+async function refresh() {
+  const r = await api('api/state');
+  if (r.status === 401) { stop(); show('login'); return; }
+  if (r.status === 200) { state = r.data; render(true); }
+}
+function start() { show('app'); refresh(); timer = setInterval(refresh, 2000); }
+function stop() { clearInterval(timer); timer = null; }
+
+function singleClass() { return !sel.all && sel.set.length === 1 ? sel.set[0] : null; }
+function renderCtf() {
+  const line = $('ctfline');
+  const games = state.ctf || [];
+  const defs = state.team_defs || [];
+  if (!games.length) { line.hidden = true; return; }
+  line.hidden = false;
+  line.textContent = games.map((g) => classLabel(g.class) + ': ' + (g.starting ? 'starting' : g.teams.map((t) => {
+    const who = g.carriers[String(t)];
+    return (defs[t - 1] ? defs[t - 1].name : t) + ' ' + g.score[String(t)] + (who ? ' (flag with ' + who + ')' : '');
+  }).join(', ') + ', first to ' + g.goal)).join(' | ');
+}
+$('tsplit').addEventListener('click', () => {
+  const n = parseInt($('tcount').value, 10);
+  if (confirm('Split the students online in ' + whereText() + ' into ' + n + ' teams? Their teams now are replaced.')) command({ cmd: 'team_split', class: classArg(), count: n });
+});
+$('tclear').addEventListener('click', () => {
+  if (confirm('Take everyone in ' + whereText() + ' off their teams?')) command({ cmd: 'team_clear', class: classArg() });
+});
+$('cstart').addEventListener('click', () => {
+  const c = singleClass();
+  if (c === null) { toast('Choose one class first', true); return; }
+  if (confirm('Start capture the flag for ' + classLabel(c) + '? Their teams are sent to their bases in the PvP area.')) command({ cmd: 'ctf_start', class: c, goal: parseInt($('cgoal').value, 10) });
+});
+$('cstop').addEventListener('click', () => {
+  const c = singleClass();
+  if (c === null) { toast('Choose one class first', true); return; }
+  command({ cmd: 'ctf_stop', class: c });
+});
+let openName = ''; // the student whose Pause, Hub and password buttons are showing
+let muteHold = 0; // after a click, keep what was chosen until the server has caught up
+$('mute').addEventListener('change', async () => {
+  muteHold = Date.now() + 3000;
+  const r = await api('api/settings', { mute: $('mute').checked });
+  if (r.status !== 200) toast(r.data.error || 'Not saved', true); else toast($('mute').checked ? 'Sound off for everyone' : 'Sound back to each player');
+});
+$('showsel').addEventListener('change', render);
+$('brushdone').addEventListener('click', () => setBrush(null));
+$('nask').addEventListener('click', () => { noteHold = Date.now() + 4000; command({ cmd: 'note_question', text: $('nquestion').value }); });
+$('nquestion').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('nask').click(); } });
+$('nopen').addEventListener('click', () => command({ cmd: 'note_open', class: classArg() }));
+$('shownotes').addEventListener('change', render);
+$('ndownload').addEventListener('click', async () => {
+  const r = await fetch('api/notes.csv', { headers: { 'X-Dashboard': '1' }, credentials: 'same-origin' });
+  if (!r.ok) { toast('Could not download', true); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = 'notes.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+});
+const roleAll = (how) => command({ cmd: 'role_all', class: classArg(), how });
+$('rdeal').addEventListener('click', () => { if (confirm('Deal new roles around each team in ' + whereText() + '?')) roleAll('deal'); });
+$('rrotate').addEventListener('click', () => roleAll('rotate'));
+$('rclear').addEventListener('click', () => { if (confirm('Take every role away in ' + whereText() + '?')) roleAll('clear'); });
+$('trename').addEventListener('click', () => {
+  if (brush && brush.kind === 'team' && brush.n > 0) command({ cmd: 'team_name', team: brush.n, name: $('tname').value });
+});
+$('tname').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('trename').click(); } });
+$('tshare').addEventListener('change', () => { shareHold = Date.now() + 4000; command({ cmd: 'team_share', on: $('tshare').checked }); });
+$('showcounts').checked = localStorage.getItem('dash_counts') === '1';
+$('showcounts').addEventListener('change', () => { localStorage.setItem('dash_counts', $('showcounts').checked ? '1' : ''); render(); });
+$('lclass').addEventListener('change', () => { classPicked = true; });
+$('laddform').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!$('lname').value.trim()) return;
+  rosterCommand({ cmd: 'roster_add', class: Number($('lclass').value), name: $('lname').value, computer: $('lcomp').value });
+});
+$('limport').addEventListener('click', () => {
+  if ($('ltext').value.trim()) rosterCommand({ cmd: 'roster_import', class: Number($('lclass').value), text: $('ltext').value });
+});
+$('ldelclass').addEventListener('click', () => {
+  const c = singleClass();
+  if (c === null) return;
+  const what = c === 0 ? 'the students with no class' : 'class ' + c;
+  if (confirm('Delete ' + what + ' from the class list: ' + listedIn(c).length + ' students? They are signed out, and can\'t join again until added. Their accounts and builds are kept.')) rosterCommand({ cmd: 'roster_remove_class', class: c });
+});
+$('allowall').addEventListener('click', () => command({ cmd: 'allow_class', class: classArg() }));
+$('blockoff').addEventListener('click', () => command({ cmd: 'block_offline_class', class: classArg() }));
+$('blockall').addEventListener('click', () => {
+  if (confirm('Turn Luanti time off for all of ' + whereText() + '? Students who are online will be removed.')) command({ cmd: 'block_class', class: classArg() });
+});
+$('pauseall').addEventListener('click', () => {
+  if (confirm('Pause the students online in ' + whereText() + '? They are held in place and cannot build.')) command({ cmd: 'pause_class', class: classArg() });
+});
+$('resumeall').addEventListener('click', () => command({ cmd: 'resume_class', class: classArg() }));
+$('sayform').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = $('saytext').value.trim();
+  if (t) { command({ cmd: 'say', text: t }); $('saytext').value = ''; }
+});
+$('loginform').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await api('api/login', { password: $('pw').value });
+  $('pw').value = '';
+  if (r.status === 200) { $('loginmsg').textContent = ''; start(); }
+  else $('loginmsg').textContent = r.data.error || 'Could not sign in.';
+});
+$('logout').addEventListener('click', async () => { await api('api/logout', {}); stop(); show('login'); });
+
+(async () => {
+  const r = await api('api/state');
+  if (r.status === 401) show('login'); else start();
+})();
+</script>
+</body>
+</html>
